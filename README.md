@@ -4,6 +4,10 @@
 payback and the assumption the answer depends on most. The OpenAI API sorts questions into kinds of task and writes an
 executive brief that may only use the computed figures.**
 
+**Business problem:** Teams launch AI agents and cannot say whether they are worth what they cost.
+
+**Method:** **ROI modelling** with low, base and high scenarios, payback, and a sensitivity check on every assumption.
+
 ![Walkthrough: the decision, the results, a cautious scenario, agents compared and drivers](docs/demo.gif)
 
 *Recorded from the running app. All data shown is generated for four fictional agents.*
