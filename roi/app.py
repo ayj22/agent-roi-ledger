@@ -12,11 +12,12 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from roi import assumptions, board, brief, classify, decision, events, sample, value
+from roi import assumptions, board, brief, chat, classify, decision, events, explain, sample, value
 from roi import formats as f
 from roi.app_export import results_export
 from roi.config import ASSUMPTIONS_PATH, RECORDED_CATEGORIES, ROOT, load_env, local_categories, model_name
 from roi.llm import ModelError, OpenAIModel
+from roi.notes import NOTES, PROBLEM, tip
 
 GAIN, LOSS = "#d93a10", "#2b4c7e"
 MAX_PER_CLICK = 2000          # new questions sent for classification in one click
@@ -84,12 +85,14 @@ def read_inputs() -> tuple[pd.DataFrame, assumptions.Assumptions, str, bool]:
     version = hashlib.sha256(text.encode()).hexdigest()[:8]          # a new file resets the controls to its values
     scenario = side.radio("Scenario", list(assumptions.SCENARIOS), index=1, horizontal=True, key="scenario",
                           format_func=str.capitalize)
-    side.markdown("#### Key assumptions")
-    hourly = side.number_input("Cost of an hour ($)", 0.0, 100000.0, a.hourly_cost, 5.0, key=f"hourly-{version}")
-    realization = side.slider("Saved time really reused (%)", 0, 100, round(a.realization * 100), 5, key=f"real-{version}")
-    review = side.slider("Minutes to check an answer", 0.0, 15.0, min(15.0, a.review_minutes), 0.5, key=f"review-{version}")
+    side.markdown("#### Key assumptions", help=tip("Key assumptions"))
+    hourly = side.number_input("Cost of an hour ($)", 0.0, 100000.0, a.hourly_cost, 5.0, key=f"hourly-{version}", help=tip("Cost of an hour"))
+    realization = side.slider("Saved time really reused (%)", 0, 100, round(a.realization * 100), 5, key=f"real-{version}",
+                              help=tip("Saved time really reused"))
+    review = side.slider("Minutes to check an answer", 0.0, 15.0, min(15.0, a.review_minutes), 0.5, key=f"review-{version}",
+                         help=tip("Minutes to check an answer"))
     agents = sorted(frame["agent"].unique())
-    side.markdown("#### Cost of each agent ($)")
+    side.markdown("#### Cost of each agent (\\$)", help=tip("Cost of each agent"))
     table = pd.DataFrame({"Agent": agents, "Build": [a.costs_for(n).build_cost for n in agents],
                           "Per month": [a.costs_for(n).monthly_run_cost for n in agents]})
     edited = side.data_editor(table, hide_index=True, disabled=["Agent"], key=f"costs-{version}-{'|'.join(agents)}",
@@ -132,21 +135,24 @@ def classification(frame: pd.DataFrame) -> pd.DataFrame:
 
 def tiles(items: list[tuple[str, str, str]]) -> None:
     st.html('<div class="kpis">' + "".join(
-        f'<div class="kpi"><div class="l">{html.escape(label)}</div><div class="n">{html.escape(number)}</div>'
+        f'<div class="kpi"><div class="l">{html.escape(label)}{explain.html(label, NOTES[label])}</div><div class="n">{html.escape(number)}</div>'
         f'<div class="d">{html.escape(note)}</div></div>' for label, number, note in items) + "</div>")
 
 
-def headline(results, scenario: str) -> None:
+def headline(results, scenario: str) -> dict[str, str]:
+    """Draws the tiles and returns {label: figure} for the chat."""
     t, low, high = results[scenario].totals, results["low"].totals, results["high"].totals
     paid = f.month(t["paid_back"]) if not f.missing(t["paid_back"]) else (
         "Not at this rate" if f.missing(t["months_left"]) else f"{max(1, round(t['months_left'])):,} months to go")
-    tiles([("Estimated net value", f.money(t["net"]), f"low {f.money(low['net'])} · high {f.money(high['net'])}"),
-           ("Return on investment", f.percent(t["roi_pct"]), f"value {f.money(t['value'])} · cost {f.money(t['cost'])}"),
-           ("Payback", paid, "running total stays at or above zero" if not f.missing(t["paid_back"])
-            else f.payback(t["paid_back"], t["months_left"])),
-           ("Net hours saved", f.count(t["hours"]), "after checking time and reuse"),
-           ("Cost per successful answer", f.money(t["cost_per_success"]), f"{f.count(t['questions'])} questions asked"),
-           ("Answer rate", f.percent(t["answer_rate_pct"]), "answered ÷ asked")])
+    items = [("Estimated net value", f.money(t["net"]), f"low {f.money(low['net'])} · high {f.money(high['net'])}"),
+             ("Return on investment", f.percent(t["roi_pct"]), f"value {f.money(t['value'])} · cost {f.money(t['cost'])}"),
+             ("Payback", paid, "running total stays at or above zero" if not f.missing(t["paid_back"])
+              else f.payback(t["paid_back"], t["months_left"])),
+             ("Net hours saved", f.count(t["hours"]), "after checking time and reuse"),
+             ("Cost per successful answer", f.money(t["cost_per_success"]), f"{f.count(t['questions'])} questions asked"),
+             ("Answer rate", f.percent(t["answer_rate_pct"]), "answered ÷ asked")]
+    tiles(items)
+    return {label: f"{number} ({note})" for label, number, note in items}
 
 
 def signed_bars(frame: pd.DataFrame, label: str, horizontal: bool) -> alt.LayerChart:
@@ -185,7 +191,7 @@ def agent_table(r: value.Result) -> pd.DataFrame:
 
 
 def brief_section(results, scenario: str, a, swing) -> None:
-    st.markdown("#### Executive brief")
+    st.markdown("#### Executive brief", help=tip("Executive brief"))
     text = brief.facts(results, scenario, a, swing)
     key = hashlib.sha256(text.encode()).hexdigest()              # changed figures make an earlier brief out of date
     st.caption("Written with the OpenAI API from the figures on this page. A draft containing any other number is rejected.")
@@ -221,7 +227,9 @@ def brief_section(results, scenario: str, a, swing) -> None:
 def main() -> None:
     frame, a, scenario, is_sample = read_inputs()
     st.html('<div class="hero"><div class="title">Do your AI agents pay for themselves?</div>'
-            '<div class="sub">Estimates from usage data and your stated assumptions, not measured savings.</div></div>')
+            '<div class="sub">Estimates from usage data and your stated assumptions, not measured savings.</div>'
+            f'<div class="sub"><b>Business problem:</b> {html.escape(PROBLEM)}</div></div>' + explain.STYLE)
+    scout = st.container()
     if is_sample:
         st.info("**Sample data**: generated usage for four fictional agents. Upload your own file to replace it.")
     if a.prices_are_examples:
@@ -229,20 +237,20 @@ def main() -> None:
     tagged = classification(frame)
     results, swing = analyse(tagged, a, repr(a), scenario)
     r = results[scenario]
-    headline(results, scenario)
+    figures = headline(results, scenario)
 
     decide_tab, results_tab = st.tabs(["Decide", "Results in detail"])
     with decide_tab:
         agent = st.selectbox("Decide about", sorted(tagged["agent"].unique()), key="decide-agent")
-        board.board(decision.build(tagged, a, agent))
+        solved = board.board(decision.build(tagged, a, agent))
     with results_tab:
-        st.markdown("#### Running total: value minus all cost")
+        st.markdown("#### Running total: value minus all cost", help=tip("Running total: value minus all cost"))
         running = r.monthly.groupby("month", as_index=False)["net"].sum()
         running["net"] = running["net"].cumsum()
         running["Month"] = running["month"].dt.strftime("%b %Y")
         st.altair_chart(signed_bars(running, "Month", horizontal=False), width="stretch")
 
-        st.markdown("#### By agent")
+        st.markdown("#### By agent", help=tip("By agent"))
         st.altair_chart(signed_bars(r.agents[["agent", "net"]].rename(columns={"agent": "Agent"}), "Agent", horizontal=True), width="stretch")
         st.dataframe(agent_table(r), hide_index=True, width="stretch")
         st.download_button("Download results CSV", results_export(r).to_csv(index=False),
@@ -250,19 +258,22 @@ def main() -> None:
 
         left, right = st.columns(2)
         with left:
-            st.markdown("#### Value by kind of task")
+            st.markdown("#### Value by kind of task", help=tip("Value by kind of task"))
             kinds = r.categories.assign(Task=r.categories["category"].str.capitalize(), shown=r.categories["value"].map(f.money))
             st.altair_chart(alt.Chart(kinds).mark_bar(color=GAIN, cornerRadius=3).encode(
                 y=alt.Y("Task:N", sort="-x", title=None), x=alt.X("value:Q", title="Value of time saved", axis=alt.Axis(format="$~s")),
                 tooltip=["Task:N", alt.Tooltip("shown:N", title="Value"), alt.Tooltip("questions:Q", title="Questions")]
             ).properties(height=290), width="stretch")
         with right:
-            st.markdown("#### What moves the answer")
+            st.markdown("#### What moves the answer", help=tip("What moves the answer"))
             st.altair_chart(tornado(swing, r.totals["net"]), width="stretch")
 
         brief_section(results, scenario, a, swing)
         with st.expander("How it is calculated"):
             st.markdown((ROOT / "docs" / "MODEL.md").read_text())
+    with scout:
+        facts = brief.facts(results, scenario, a, swing).splitlines()
+        chat.render(solved, NOTES, figures, PROBLEM, facts, chat.connect(OpenAIModel, model_name()))
 
 
 st.set_page_config(page_title="AI Agent ROI Ledger", page_icon="📊", layout="wide", initial_sidebar_state="auto")

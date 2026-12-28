@@ -33,6 +33,12 @@ executive brief that may only use the computed figures.**
 
 ![The executive brief](docs/brief.png)
 
+## Help on the screen
+
+- **Every "i"** says what a figure or section is, why it matters and how it helps.
+- **Ask Scout AI** answers questions about the page, such as "How sure are you?". Without an OpenAI key it uses fixed rules and
+  sends nothing. With a key, your question and the page's figures go to the OpenAI API, and an answer with any other figure is rejected.
+
 ## The decision page
 
 One page answers whether to keep, improve, grow or stop an agent. It shows:
