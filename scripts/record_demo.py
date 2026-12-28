@@ -1,4 +1,6 @@
-"""Start the app, walk through it in a headless browser with a live brief, and save screenshots and an animated GIF to docs/."""
+"""Start the app, walk through it in a headless browser, and save screenshots and an animated GIF to docs/.
+
+The last step writes a live brief, which needs an API key. Skip it with --no-brief."""
 import io
 import subprocess  # starts this project's own app  # nosec B404
 import sys
@@ -13,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS, PORT = ROOT / "docs", 8599
 SIZE = (1280, 940)
 OUT_WIDTH = 960
+BRIEF = "--no-brief" not in sys.argv                  # without an API key, docs/brief.png stays as it was
+TOTAL = 6 if BRIEF else 5
 
 
 def wait_for(url: str, seconds: int = 60) -> None:
@@ -52,7 +56,7 @@ def main() -> None:
             browser = p.chromium.launch(channel="chrome", headless=True)
             page = browser.new_page(viewport={"width": SIZE[0], "height": SIZE[1]}, color_scheme="light")
             page.goto(f"http://localhost:{PORT}", wait_until="networkidle")
-            page.get_by_text("What moves the answer").wait_for(timeout=60_000)
+            page.get_by_text("Did past decisions work?").wait_for(timeout=60_000)
             time.sleep(3)
 
             def snap(name: str, caption: str, ms: int) -> None:
@@ -73,28 +77,33 @@ def main() -> None:
                         snap("", "…", 160)
                 time.sleep(1)
 
-            snap("overview", "1 of 5 · Do your AI agents pay for themselves?", 6000)
+            snap("", f"1 of {TOTAL} · Decide: keep, improve, grow or stop each agent", 6000)
+            page.get_by_role("tab", name="Results in detail").click()
+            page.get_by_text("Running total: value minus all cost").wait_for()
+            time.sleep(2.5)
+            snap("overview", f"2 of {TOTAL} · Do your AI agents pay for themselves?", 6000)
             page.get_by_text("Low", exact=True).click()
             page.get_by_text("Calculating…").wait_for(state="hidden")
             time.sleep(2.5)
-            snap("low", "2 of 5 · Test a cautious scenario: the answer can change", 5500)
+            snap("low", f"3 of {TOTAL} · Test a cautious scenario: the answer can change", 5500)
             page.get_by_text("Base", exact=True).click()
             time.sleep(2.5)
             scroll_to("By agent")
-            snap("agents", "3 of 5 · See which agent pays back and which does not", 6000)
+            snap("agents", f"4 of {TOTAL} · See which agent pays back and which does not", 6000)
             scroll_to("Value by kind of task")
-            snap("drivers", "4 of 5 · Find the assumption that matters most", 6000)
-            scroll_to("Executive brief")
-            page.get_by_role("button", name="Write brief with OpenAI").click()
-            started = time.monotonic()
-            done = page.locator(".brief")
-            while time.monotonic() - started < 120 and not done.count():
-                snap("", "5 of 5 · Writing a brief and checking every figure…", 450)
-                page.wait_for_timeout(500)
-            done.wait_for(timeout=10_000)
-            time.sleep(1.5)
-            scroll_to("Executive brief")
-            snap("brief", "5 of 5 · A brief that may only use the computed figures", 8000)
+            snap("drivers", f"5 of {TOTAL} · Find the assumption that matters most", 6000)
+            if BRIEF:
+                scroll_to("Executive brief")
+                page.get_by_role("button", name="Write brief with OpenAI").click()
+                started = time.monotonic()
+                done = page.locator(".brief")
+                while time.monotonic() - started < 120 and not done.count():
+                    snap("", f"6 of {TOTAL} · Writing a brief and checking every figure…", 450)
+                    page.wait_for_timeout(500)
+                done.wait_for(timeout=10_000)
+                time.sleep(1.5)
+                scroll_to("Executive brief")
+                snap("brief", f"6 of {TOTAL} · A brief that may only use the computed figures", 8000)
             browser.close()
     finally:
         server.terminate()

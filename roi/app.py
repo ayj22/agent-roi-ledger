@@ -56,7 +56,7 @@ def analyse(frame: pd.DataFrame, _a: assumptions.Assumptions, assumption_key: st
 
 def read_inputs() -> tuple[pd.DataFrame, assumptions.Assumptions, str, bool]:
     side = st.sidebar
-    side.markdown("## 📊 Agent ROI Ledger")
+    side.markdown("## 📊 AI Agent ROI Ledger")
     source = side.radio("Usage data", ["Sample data", "Upload CSV"], key="source")
     uploads = []
     if source == "Upload CSV":
@@ -265,7 +265,7 @@ def main() -> None:
             st.markdown((ROOT / "docs" / "MODEL.md").read_text())
 
 
-st.set_page_config(page_title="Agent ROI Ledger", page_icon="📊", layout="wide", initial_sidebar_state="auto")
+st.set_page_config(page_title="AI Agent ROI Ledger", page_icon="📊", layout="wide", initial_sidebar_state="auto")
 load_env()
 st.html(STYLE)
 main()

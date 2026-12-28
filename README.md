@@ -1,12 +1,12 @@
-# 📊 Agent ROI Ledger
+# 📊 AI Agent ROI Ledger
 
 **Do your AI agents pay for themselves? Upload their usage, state your assumptions, and see hours saved, net value, return,
 payback and the assumption the answer depends on most. The OpenAI API sorts questions into kinds of task and writes an
 executive brief that may only use the computed figures.**
 
-![Walkthrough: the dashboard, a cautious scenario, agents compared, drivers and a written brief](docs/demo.gif)
+![Walkthrough: the decision, the results, a cautious scenario, agents compared and drivers](docs/demo.gif)
 
-*Recorded from the running app. All data shown is generated for four fictional agents; the brief is written live.*
+*Recorded from the running app. All data shown is generated for four fictional agents.*
 
 > Every result is an **estimate from stated assumptions**, not measured savings. The bundled prices, wages and costs are
 > examples. Change them before drawing any conclusion.
