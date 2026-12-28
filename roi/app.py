@@ -12,7 +12,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from roi import assumptions, brief, classify, events, sample, value
+from roi import assumptions, board, brief, classify, decision, events, sample, value
 from roi import formats as f
 from roi.app_export import results_export
 from roi.config import ASSUMPTIONS_PATH, RECORDED_CATEGORIES, ROOT, load_env, local_categories, model_name
@@ -231,36 +231,41 @@ def main() -> None:
     r = results[scenario]
     headline(results, scenario)
 
-    st.markdown("#### Running total: value minus all cost")
-    running = r.monthly.groupby("month", as_index=False)["net"].sum()
-    running["net"] = running["net"].cumsum()
-    running["Month"] = running["month"].dt.strftime("%b %Y")
-    st.altair_chart(signed_bars(running, "Month", horizontal=False), width="stretch")
+    decide_tab, results_tab = st.tabs(["Decide", "Results in detail"])
+    with decide_tab:
+        agent = st.selectbox("Decide about", sorted(tagged["agent"].unique()), key="decide-agent")
+        board.board(decision.build(tagged, a, agent))
+    with results_tab:
+        st.markdown("#### Running total: value minus all cost")
+        running = r.monthly.groupby("month", as_index=False)["net"].sum()
+        running["net"] = running["net"].cumsum()
+        running["Month"] = running["month"].dt.strftime("%b %Y")
+        st.altair_chart(signed_bars(running, "Month", horizontal=False), width="stretch")
 
-    st.markdown("#### By agent")
-    st.altair_chart(signed_bars(r.agents[["agent", "net"]].rename(columns={"agent": "Agent"}), "Agent", horizontal=True), width="stretch")
-    st.dataframe(agent_table(r), hide_index=True, width="stretch")
-    st.download_button("Download results CSV", results_export(r).to_csv(index=False),
-                       f"agent-roi-{scenario}.csv", "text/csv")
+        st.markdown("#### By agent")
+        st.altair_chart(signed_bars(r.agents[["agent", "net"]].rename(columns={"agent": "Agent"}), "Agent", horizontal=True), width="stretch")
+        st.dataframe(agent_table(r), hide_index=True, width="stretch")
+        st.download_button("Download results CSV", results_export(r).to_csv(index=False),
+                           f"agent-roi-{scenario}.csv", "text/csv")
 
-    left, right = st.columns(2)
-    with left:
-        st.markdown("#### Value by kind of task")
-        kinds = r.categories.assign(Task=r.categories["category"].str.capitalize(), shown=r.categories["value"].map(f.money))
-        st.altair_chart(alt.Chart(kinds).mark_bar(color=GAIN, cornerRadius=3).encode(
-            y=alt.Y("Task:N", sort="-x", title=None), x=alt.X("value:Q", title="Value of time saved", axis=alt.Axis(format="$~s")),
-            tooltip=["Task:N", alt.Tooltip("shown:N", title="Value"), alt.Tooltip("questions:Q", title="Questions")]
-        ).properties(height=290), width="stretch")
-    with right:
-        st.markdown("#### What moves the answer")
-        st.altair_chart(tornado(swing, r.totals["net"]), width="stretch")
+        left, right = st.columns(2)
+        with left:
+            st.markdown("#### Value by kind of task")
+            kinds = r.categories.assign(Task=r.categories["category"].str.capitalize(), shown=r.categories["value"].map(f.money))
+            st.altair_chart(alt.Chart(kinds).mark_bar(color=GAIN, cornerRadius=3).encode(
+                y=alt.Y("Task:N", sort="-x", title=None), x=alt.X("value:Q", title="Value of time saved", axis=alt.Axis(format="$~s")),
+                tooltip=["Task:N", alt.Tooltip("shown:N", title="Value"), alt.Tooltip("questions:Q", title="Questions")]
+            ).properties(height=290), width="stretch")
+        with right:
+            st.markdown("#### What moves the answer")
+            st.altair_chart(tornado(swing, r.totals["net"]), width="stretch")
 
-    brief_section(results, scenario, a, swing)
-    with st.expander("How it is calculated"):
-        st.markdown((ROOT / "docs" / "MODEL.md").read_text())
+        brief_section(results, scenario, a, swing)
+        with st.expander("How it is calculated"):
+            st.markdown((ROOT / "docs" / "MODEL.md").read_text())
 
 
-st.set_page_config(page_title="Agent ROI Ledger", page_icon="📊", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Agent ROI Ledger", page_icon="📊", layout="wide", initial_sidebar_state="auto")
 load_env()
 st.html(STYLE)
 main()

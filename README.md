@@ -29,6 +29,20 @@ executive brief that may only use the computed figures.**
 
 ![The executive brief](docs/brief.png)
 
+## The decision page
+
+One page answers whether to keep, improve, grow or stop an agent. It shows:
+
+- the suggestion, its likely range, the strongest reason not to follow it, and what would change the answer
+- every choice against changing nothing, tried on the same 2,000 possible futures, including any choice a rule blocks and what that rule costs
+- each input with its source and strength. Move a slider, or enter a test result, and the page recalculates
+- which test is worth its cost before you commit
+- your decision, kept with its forecast, so you can enter the real result later and see how good the forecasts are
+
+Usage, ratings and model costs come from the data; minutes and reuse come from your assumptions file. Costs and other inputs marked **Weak** are starting assumptions in `decision.py`. Replace them with yours before using a result.
+
+![The decision page](docs/decide.png)
+
 ## Latest evaluation (`gpt-6-luna`)
 
 | Measure | Result |
